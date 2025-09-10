@@ -1,1 +1,6 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/generate-test-cases-from-project-idea.ts';
+import '@/ai/flows/summarize-project-idea.ts';
+import '@/ai/flows/process-and-validate-project-intent.ts';
