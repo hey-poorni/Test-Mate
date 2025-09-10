@@ -3,14 +3,16 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { getProjectSummary, generateTestCases as generateTestCasesAction } from "./actions";
-import { addTestCasesIds, exportToCsv } from "@/lib/utils";
+import { addTestCasesIds, exportToXlsx } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bot, ArrowRight, FileText, Beaker, ClipboardCheck, Trash2, Download, Undo2, AlertCircle, X } from "lucide-react";
+import { Bot, ArrowRight, FileText, Beaker, ClipboardCheck, Download, Undo2, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+
 
 type AppState = "idle" | "summarizing" | "confirming" | "generating" | "results" | "error";
 
@@ -18,6 +20,8 @@ type TestCase = {
   moduleName: string;
   testCaseDescription: string;
   expectedOutcome: string;
+  priority: 'P0' | 'P1' | 'P2';
+  status: 'Pending' | 'Pass' | 'Fail';
 };
 
 type TestCaseWithId = TestCase & {
@@ -90,18 +94,32 @@ export default function Home() {
     setError(null);
     setAppState("idle");
   };
-
-  const handleDeleteTestCase = (id: string) => {
-    setTestCases((prev) => prev.filter((tc) => tc.testCaseId !== id));
-  };
   
   const handleExport = () => {
-    exportToCsv(testCases, "test-cases.csv");
+    const dataToExport = testCases.map(tc => ({
+        "Test Case ID": tc.testCaseId,
+        "Module": tc.moduleName,
+        "Description": tc.testCaseDescription,
+        "Expected Outcome": tc.expectedOutcome,
+        "Actual Outcome": "", // Placeholder as per requirement
+        "Priority": tc.priority,
+        "Status": tc.status,
+    }));
+    exportToXlsx(dataToExport, "TestCases.xlsx");
     toast({
         title: "Export Successful",
-        description: "Your test cases have been exported to test-cases.csv.",
+        description: "Your test cases have been exported to TestCases.xlsx.",
     });
   };
+
+  const groupedCases = testCases.reduce((acc, tc) => {
+    if (!acc[tc.moduleName]) {
+      acc[tc.moduleName] = [];
+    }
+    acc[tc.moduleName].push(tc);
+    return acc;
+  }, {} as Record<string, TestCaseWithId[]>);
+
 
   const renderContent = () => {
     switch (appState) {
@@ -199,7 +217,7 @@ export default function Home() {
 
       case "results":
         return (
-          <Card className="w-full max-w-6xl">
+          <Card className="w-full max-w-4xl">
             <CardHeader>
               <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                   <div>
@@ -208,43 +226,50 @@ export default function Home() {
                   </div>
                   <div className="flex gap-2 flex-shrink-0">
                     <Button variant="outline" onClick={handleStartOver}><Undo2 /> Start Over</Button>
-                    <Button onClick={handleExport} disabled={testCases.length === 0}><Download/> Export to CSV</Button>
+                    <Button onClick={handleExport} disabled={testCases.length === 0}><Download/> Export to Excel</Button>
                   </div>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="border rounded-lg overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[120px]">Test Case ID</TableHead>
-                      <TableHead className="w-[200px]">Module Name</TableHead>
-                      <TableHead>Test Case Description</TableHead>
-                      <TableHead>Expected Outcome</TableHead>
-                      <TableHead className="w-[50px] text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {testCases.length > 0 ? testCases.map((tc) => (
-                      <TableRow key={tc.testCaseId}>
-                        <TableCell className="font-medium">{tc.testCaseId}</TableCell>
-                        <TableCell>{tc.moduleName}</TableCell>
-                        <TableCell>{tc.testCaseDescription}</TableCell>
-                        <TableCell>{tc.expectedOutcome}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleDeleteTestCase(tc.testCaseId)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )) : (
-                        <TableRow>
-                            <TableCell colSpan={5} className="text-center h-24">No test cases generated.</TableCell>
-                        </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                {testCases.length > 0 ? (
+                <Accordion type="multiple" defaultValue={Object.keys(groupedCases)} className="w-full">
+                    {Object.entries(groupedCases).map(([moduleName, cases]) => (
+                    <AccordionItem value={moduleName} key={moduleName}>
+                        <AccordionTrigger className="text-lg font-medium">{moduleName}</AccordionTrigger>
+                        <AccordionContent>
+                        <ul className="space-y-4 pl-4">
+                            {cases.map((tc) => (
+                            <li key={tc.testCaseId} className="space-y-1">
+                                <p className="font-semibold flex items-center gap-2">
+                                    <ClipboardCheck className="text-primary" />
+                                    {tc.testCaseId} - {tc.testCaseDescription}
+                                </p>
+                                <p className="text-muted-foreground pl-6">
+                                    <span className="font-medium text-foreground">Expected Outcome:</span> {tc.expectedOutcome}
+                                </p>
+                                <div className="pl-6 flex items-center gap-4 text-sm">
+                                    <Badge variant={
+                                        tc.priority === 'P0' ? 'destructive' : 
+                                        tc.priority === 'P1' ? 'secondary' : 'default'
+                                    }>Priority: {tc.priority}</Badge>
+                                    <Badge variant="outline" className="flex items-center gap-1">
+                                        {tc.status === 'Pending' && <Clock className="h-3 w-3" />}
+                                        {tc.status === 'Pass' && <CheckCircle className="h-3 w-3 text-green-500" />}
+                                        Status: {tc.status}
+                                    </Badge>
+                                </div>
+                            </li>
+                            ))}
+                        </ul>
+                        </AccordionContent>
+                    </AccordionItem>
+                    ))}
+                </Accordion>
+                ) : (
+                    <div className="text-center text-muted-foreground py-12">
+                        <p>No test cases were generated.</p>
+                    </div>
+                )}
             </CardContent>
           </Card>
         );

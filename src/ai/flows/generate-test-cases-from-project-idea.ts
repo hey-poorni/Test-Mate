@@ -20,6 +20,8 @@ const TestCaseSchema = z.object({
   moduleName: z.string().describe('The module to be tested.'),
   testCaseDescription: z.string().describe('A description of the test case.'),
   expectedOutcome: z.string().describe('The expected outcome of the test case.'),
+  priority: z.enum(['P0', 'P1', 'P2']).describe('The priority of the test case (P0, P1, P2). Default to P2 if unsure.'),
+  status: z.enum(['Pending', 'Pass', 'Fail']).describe('The status of the test case. Should always be "Pending" initially.'),
 });
 
 const GenerateTestCasesOutputSchema = z.array(TestCaseSchema);
@@ -48,10 +50,12 @@ Generate a set of test cases, each including:
 - Module Name: The name of the module being tested.
 - Test Case Description: A clear and concise description of the test case.
 - Expected Outcome: The expected result of the test case.
+- Priority: Assign a priority (P0 for critical, P1 for high, P2 for medium/low). Default to P2 if unsure.
+- Status: This should always be 'Pending' for new test cases.
 
 Ensure the test cases are comprehensive and cover various aspects of the project.
 
-Output should be a JSON array of test cases. Each test case must have the moduleName, testCaseDescription, and expectedOutcome fields populated.
+Output should be a JSON array of test cases. Each test case must have all fields (moduleName, testCaseDescription, expectedOutcome, priority, status) populated.
 `,
 });
 
