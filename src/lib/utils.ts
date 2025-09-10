@@ -88,23 +88,59 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
     ];
     const metaWs = XLSX.utils.aoa_to_sheet(metadata);
     metaWs['!cols'] = [{wch: 20}, {wch: 40}];
-    XLSX.utils.book_append_sheet(wb, metaWs, "Metadata");
     
-
     // --- Create Test Cases Worksheet ---
-    const ws = XLSX.utils.json_to_sheet(data);
+    const ws = XLSX.utils.json_to_sheet(data, {
+        cellStyles: true,
+    });
 
-    // --- Styling ---
+    // --- Styling Definitions ---
     const headerStyle = {
-        font: { bold: true, color: { rgb: "000000" }, sz: 12, name: "Calibri" },
-        fill: { fgColor: { rgb: "E0E0E0" } }, // Light Gray
+        font: { bold: true, color: { rgb: "FFFFFFFF" }, sz: 12, name: "Calibri" },
+        fill: { fgColor: { rgb: "FF424280" } }, // Muted Blue
         alignment: { horizontal: "center", vertical: "center" }
+    };
+    
+    const baseCellStyle = {
+        font: { name: "Calibri", sz: 11 },
+        alignment: { vertical: "center", wrapText: true }
+    };
+
+    const alternatingRowStyle = { 
+        fill: { fgColor: { rgb: "FFF0F0F0" } } // Very light gray
     };
 
     const centeredColumns = ["Test Case ID", "Priority", "Status"];
 
-    // Apply styles to header
+    const getStatusStyle = (status: string) => {
+        const style = { font: { bold: true, sz: 11, name: "Calibri", color: {rgb: "000000"} }, fill: {fgColor: {rgb: "FFFFC7CE"}}}; // Default Fail (Red)
+        if (status === 'Pass') {
+            style.fill.fgColor.rgb = "FFC6EFCE"; // Green
+            style.font.color.rgb = "006100";
+        } else if (status === 'Pending') {
+            style.fill.fgColor.rgb = "FFFFEB9C"; // Yellow
+            style.font.color.rgb = "9C6500";
+        } else if (status === 'Fail') {
+            style.fill.fgColor.rgb = "FFFFC7CE"; // Red
+            style.font.color.rgb = "9C0006";
+        }
+        return style;
+    };
+     const getPriorityStyle = (priority: string) => {
+        const style = { font: { bold: true, sz: 11, name: "Calibri", color: {rgb: "000000"} }};
+        if (priority === 'P0') {
+            style.font.color.rgb = "FFFF0000"; // Red
+        } else if (priority === 'P1') {
+            style.font.color.rgb = "FFFFA500"; // Orange
+        } else if (priority === 'P2') {
+             style.font.color.rgb = "FF008000"; // Green
+        }
+        return style;
+    };
+
     const range = XLSX.utils.decode_range(ws['!ref']!);
+    
+    // Apply styles to header
     for (let C = range.s.c; C <= range.e.c; ++C) {
         const addr = XLSX.utils.encode_cell({ r: 0, c: C });
         if (!ws[addr]) continue;
@@ -113,34 +149,35 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
     
     // Apply styles to data rows
     for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-        const isOdd = R % 2 !== 0; // Use odd for shading to keep first data row white
+        const isOdd = R % 2 !== 0; 
         for (let C = range.s.c; C <= range.e.c; ++C) {
-            const cell_address = { c: C, r: R };
-            const cell_ref = XLSX.utils.encode_cell(cell_address);
-            if (!ws[cell_ref]) continue;
+            const cellAddress = { c: C, r: R };
+            const cellRef = XLSX.utils.encode_cell(cellAddress);
+            if (!ws[cellRef]) continue;
 
-            const baseStyle = {
-                font: { name: "Calibri", sz: 11 },
-                alignment: { vertical: "center", wrapText: true }
-            };
+            ws[cellRef].s = {...baseCellStyle};
 
-            ws[cell_ref].s = baseStyle;
-
-            // Alternating row colors
             if (isOdd) {
-                ws[cell_ref].s = { 
-                    ...ws[cell_ref].s,
-                    fill: { fgColor: { rgb: "F5F5F5" } } // Very light gray
-                };
+                ws[cellRef].s.fill = alternatingRowStyle.fill;
+            }
+
+            const headerCell = ws[XLSX.utils.encode_cell({ r: 0, c: C })];
+            const headerValue = headerCell?.v;
+            
+            // Apply conditional formatting
+            if (headerValue === 'Status') {
+                const status = ws[cellRef].v as string;
+                ws[cellRef].s = getStatusStyle(status);
+            }
+             if (headerValue === 'Priority') {
+                const priority = ws[cellRef].v as string;
+                ws[cellRef].s = { ...ws[cellRef].s, ...getPriorityStyle(priority) };
             }
 
             // Center specific columns
-            const headerCell = XLSX.utils.encode_cell({ r: 0, c: C });
-            const headerValue = ws[headerCell]?.v;
-            
             if (centeredColumns.includes(headerValue)) {
-                 ws[cell_ref].s.alignment = {
-                    ...ws[cell_ref].s.alignment,
+                 ws[cellRef].s.alignment = {
+                    ...ws[cellRef].s.alignment,
                     horizontal: "center"
                 };
             }
@@ -154,7 +191,7 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
             ...data.map(row => String(row[key] || '').length),
             key.length
         );
-        let width = Math.max(maxLength, 10) + 2; // Add padding
+        let width = Math.max(maxLength, 10) + 2;
         if (key === 'Description' || key === 'Expected Outcome') {
             width = Math.min(width, 60);
         } else {
@@ -165,11 +202,12 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
     ws['!cols'] = colWidths;
 
 
-    // --- Freeze Header Row ---
+    // --- Freeze Header Row & Add Filters ---
     ws['!autofilter'] = { ref: XLSX.utils.encode_range(range) };
     ws['!freeze'] = { y: 1, x: 1 };
 
-    // --- Append Test Cases sheet to workbook ---
+    // --- Append sheets to workbook in order ---
+    XLSX.utils.book_append_sheet(wb, metaWs, "Metadata");
     XLSX.utils.book_append_sheet(wb, ws, "Test Cases");
 
     // --- Download ---
