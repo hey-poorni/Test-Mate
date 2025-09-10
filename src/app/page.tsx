@@ -105,7 +105,9 @@ export default function Home() {
         "Priority": tc.priority,
         "Status": tc.status,
     }));
-    exportToXlsx(dataToExport, "TestCases.xlsx");
+    exportToXlsx(dataToExport, "TestCases.xlsx", {
+      projectName: idea,
+    });
     toast({
         title: "Export Successful",
         description: "Your test cases have been exported to TestCases.xlsx.",
@@ -232,39 +234,25 @@ export default function Home() {
             </CardHeader>
             <CardContent>
                 {testCases.length > 0 ? (
-                <Accordion type="multiple" defaultValue={Object.keys(groupedCases)} className="w-full">
+                <div className="space-y-6 text-left">
                     {Object.entries(groupedCases).map(([moduleName, cases]) => (
-                    <AccordionItem value={moduleName} key={moduleName}>
-                        <AccordionTrigger className="text-lg font-medium">{moduleName}</AccordionTrigger>
-                        <AccordionContent>
+                    <div key={moduleName}>
+                        <h3 className="text-lg font-semibold border-b pb-2 mb-2">Module: {moduleName}</h3>
                         <ul className="space-y-4 pl-4">
                             {cases.map((tc) => (
                             <li key={tc.testCaseId} className="space-y-1">
-                                <p className="font-semibold flex items-center gap-2">
-                                    <ClipboardCheck className="text-primary" />
-                                    {tc.testCaseId} - {tc.testCaseDescription}
+                                <p className="font-semibold">
+                                    {tc.testCaseId}: {tc.testCaseDescription}
                                 </p>
-                                <p className="text-muted-foreground pl-6">
-                                    <span className="font-medium text-foreground">Expected Outcome:</span> {tc.expectedOutcome}
+                                <p className="text-muted-foreground pl-1">
+                                    <span className="font-medium">Expected Outcome:</span> {tc.expectedOutcome}
                                 </p>
-                                <div className="pl-6 flex items-center gap-4 text-sm">
-                                    <Badge variant={
-                                        tc.priority === 'P0' ? 'destructive' : 
-                                        tc.priority === 'P1' ? 'secondary' : 'default'
-                                    }>Priority: {tc.priority}</Badge>
-                                    <Badge variant="outline" className="flex items-center gap-1">
-                                        {tc.status === 'Pending' && <Clock className="h-3 w-3" />}
-                                        {tc.status === 'Pass' && <CheckCircle className="h-3 w-3 text-green-500" />}
-                                        Status: {tc.status}
-                                    </Badge>
-                                </div>
                             </li>
                             ))}
                         </ul>
-                        </AccordionContent>
-                    </AccordionItem>
+                    </div>
                     ))}
-                </Accordion>
+                </div>
                 ) : (
                     <div className="text-center text-muted-foreground py-12">
                         <p>No test cases were generated.</p>

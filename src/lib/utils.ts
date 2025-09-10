@@ -74,28 +74,30 @@ export function exportToCsv(data: Record<string, any>[], filename: string) {
 }
 
 
-export function exportToXlsx(data: Record<string, any>[], filename: string) {
+export function exportToXlsx(data: Record<string, any>[], filename: string, options: { projectName?: string } = {}) {
     if (typeof window === 'undefined' || !data || data.length === 0) {
         return;
     }
 
-    // --- Create Workbook ---
     const wb = XLSX.utils.book_new();
 
     // --- Create Metadata Worksheet ---
-    const metaWs = XLSX.utils.aoa_to_sheet([
-        ["Generated Date:", new Date().toUTCString()],
-    ]);
+    const metadata = [
+      ["Project Name:", options.projectName || "N/A"],
+      ["Generated Date:", new Date().toUTCString()],
+    ];
+    const metaWs = XLSX.utils.aoa_to_sheet(metadata);
     metaWs['!cols'] = [{wch: 20}, {wch: 40}];
     XLSX.utils.book_append_sheet(wb, metaWs, "Metadata");
+    
 
     // --- Create Test Cases Worksheet ---
     const ws = XLSX.utils.json_to_sheet(data);
 
     // --- Styling ---
     const headerStyle = {
-        font: { bold: true, color: { rgb: "FFFFFF" }, sz: 12, name: "Calibri" },
-        fill: { fgColor: { rgb: "4F81BD" } },
+        font: { bold: true, color: { rgb: "000000" }, sz: 12, name: "Calibri" },
+        fill: { fgColor: { rgb: "E0E0E0" } }, // Light Gray
         alignment: { horizontal: "center", vertical: "center" }
     };
 
@@ -111,26 +113,35 @@ export function exportToXlsx(data: Record<string, any>[], filename: string) {
     
     // Apply styles to data rows
     for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-        const isEven = R % 2 === 0;
+        const isOdd = R % 2 !== 0; // Use odd for shading to keep first data row white
         for (let C = range.s.c; C <= range.e.c; ++C) {
             const cell_address = { c: C, r: R };
             const cell_ref = XLSX.utils.encode_cell(cell_address);
             if (!ws[cell_ref]) continue;
 
+            const baseStyle = {
+                font: { name: "Calibri", sz: 11 },
+                alignment: { vertical: "center", wrapText: true }
+            };
+
+            ws[cell_ref].s = baseStyle;
+
             // Alternating row colors
-            if (isEven) {
+            if (isOdd) {
                 ws[cell_ref].s = { 
                     ...ws[cell_ref].s,
-                    fill: { fgColor: { rgb: "F2F2F2" } }
+                    fill: { fgColor: { rgb: "F5F5F5" } } // Very light gray
                 };
             }
 
             // Center specific columns
-            const header = XLSX.utils.encode_col(C) + "1";
-            if (centeredColumns.includes(ws[header].v)) {
-                 ws[cell_ref].s = {
-                    ...ws[cell_ref].s,
-                    alignment: { ...ws[cell_ref].s?.alignment, horizontal: "center" }
+            const headerCell = XLSX.utils.encode_cell({ r: 0, c: C });
+            const headerValue = ws[headerCell]?.v;
+            
+            if (centeredColumns.includes(headerValue)) {
+                 ws[cell_ref].s.alignment = {
+                    ...ws[cell_ref].s.alignment,
+                    horizontal: "center"
                 };
             }
         }
@@ -138,23 +149,29 @@ export function exportToXlsx(data: Record<string, any>[], filename: string) {
 
 
     // --- Column Widths ---
-    const cols = Object.keys(data[0]);
-    const colWidths = cols.map(key => {
+    const colWidths = Object.keys(data[0]).map(key => {
         const maxLength = Math.max(
             ...data.map(row => String(row[key] || '').length),
             key.length
         );
-        return { wch: Math.min(Math.max(maxLength, 10), 60) }; // min 10, max 60
+        let width = Math.max(maxLength, 10) + 2; // Add padding
+        if (key === 'Description' || key === 'Expected Outcome') {
+            width = Math.min(width, 60);
+        } else {
+            width = Math.min(width, 30);
+        }
+        return { wch: width };
     });
     ws['!cols'] = colWidths;
 
 
     // --- Freeze Header Row ---
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range(range) };
     ws['!freeze'] = { y: 1, x: 1 };
 
-    // --- Append Test Cases sheet to workbook
+    // --- Append Test Cases sheet to workbook ---
     XLSX.utils.book_append_sheet(wb, ws, "Test Cases");
 
     // --- Download ---
-    XLSX.writeFile(wb, filename);
+    XLSX.writeFile(wb, filename, { bookSST: true });
 }
