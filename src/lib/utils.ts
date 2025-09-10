@@ -97,7 +97,7 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
     // --- Styling Definitions ---
     const headerStyle = {
         font: { bold: true, color: { rgb: "FFFFFFFF" }, sz: 12, name: "Calibri" },
-        fill: { fgColor: { rgb: "FF424280" } }, // Muted Blue
+        fill: { fgColor: { rgb: "FF002060" } }, // Dark Blue
         alignment: { horizontal: "center", vertical: "center" }
     };
     
@@ -128,12 +128,12 @@ export function exportToXlsx(data: Record<string, any>[], filename: string, opti
     };
      const getPriorityStyle = (priority: string) => {
         const style = { font: { bold: true, sz: 11, name: "Calibri", color: {rgb: "000000"} }};
-        if (priority === 'P0') {
+        if (priority === 'P0') { // High
             style.font.color.rgb = "FFFF0000"; // Red
-        } else if (priority === 'P1') {
-            style.font.color.rgb = "FFFFA500"; // Orange
-        } else if (priority === 'P2') {
-             style.font.color.rgb = "FF008000"; // Green
+        } else if (priority === 'P1') { // Medium
+            style.font.color.rgb = "FFFFC000"; // Yellow/Amber
+        } else if (priority === 'P2') { // Low
+             style.font.color.rgb = "FF00B050"; // Green
         }
         return style;
     };

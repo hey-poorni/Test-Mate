@@ -9,9 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bot, ArrowRight, FileText, Beaker, ClipboardCheck, Download, Undo2, AlertCircle, CheckCircle, Clock } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
+import { Bot, ArrowRight, FileText, Beaker, ClipboardCheck, Download, Undo2, AlertCircle } from "lucide-react";
 
 
 type AppState = "idle" | "summarizing" | "confirming" | "generating" | "results" | "error";
@@ -101,7 +99,7 @@ export default function Home() {
         "Module": tc.moduleName,
         "Description": tc.testCaseDescription,
         "Expected Outcome": tc.expectedOutcome,
-        "Actual Outcome": "", // Placeholder as per requirement
+        "Actual Outcome": "",
         "Priority": tc.priority,
         "Status": tc.status,
     }));
