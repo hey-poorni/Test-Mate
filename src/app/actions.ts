@@ -2,6 +2,22 @@
 
 import { summarizeProjectIdea } from '@/ai/flows/summarize-project-idea';
 import { generateTestCasesFromProjectIdea, GenerateTestCasesOutput } from '@/ai/flows/generate-test-cases-from-project-idea';
+import { classifyUserIntent, Intent } from '@/ai/flows/classify-user-intent';
+
+
+export async function getIntent(userInput: string): Promise<Intent> {
+    if (!userInput || userInput.trim().length === 0) {
+        return 'UNRECOGNIZED';
+    }
+    try {
+        const result = await classifyUserIntent({ userInput });
+        return result.intent;
+    } catch (error) {
+        console.error("Error in getIntent:", error);
+        return 'UNRECOGNIZED';
+    }
+}
+
 
 export async function getProjectSummary(projectIdea: string): Promise<string> {
   if (!projectIdea || projectIdea.trim().length === 0) {
