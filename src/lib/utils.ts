@@ -79,10 +79,20 @@ export function exportToXlsx(data: Record<string, any>[], filename: string) {
         return;
     }
 
-    // --- 1. Create Worksheet ---
+    // --- Create Workbook ---
+    const wb = XLSX.utils.book_new();
+
+    // --- Create Metadata Worksheet ---
+    const metaWs = XLSX.utils.aoa_to_sheet([
+        ["Generated Date:", new Date().toUTCString()],
+    ]);
+    metaWs['!cols'] = [{wch: 20}, {wch: 40}];
+    XLSX.utils.book_append_sheet(wb, metaWs, "Metadata");
+
+    // --- Create Test Cases Worksheet ---
     const ws = XLSX.utils.json_to_sheet(data);
 
-    // --- 2. Styling ---
+    // --- Styling ---
     const headerStyle = {
         font: { bold: true, color: { rgb: "FFFFFF" }, sz: 12, name: "Calibri" },
         fill: { fgColor: { rgb: "4F81BD" } },
@@ -127,7 +137,7 @@ export function exportToXlsx(data: Record<string, any>[], filename: string) {
     }
 
 
-    // --- 3. Column Widths ---
+    // --- Column Widths ---
     const cols = Object.keys(data[0]);
     const colWidths = cols.map(key => {
         const maxLength = Math.max(
@@ -139,20 +149,12 @@ export function exportToXlsx(data: Record<string, any>[], filename: string) {
     ws['!cols'] = colWidths;
 
 
-    // --- 4. Freeze Header Row ---
+    // --- Freeze Header Row ---
     ws['!freeze'] = { y: 1, x: 1 };
 
-    // --- 5. Create Workbook and Download ---
-    const wb = XLSX.utils.book_new();
+    // --- Append Test Cases sheet to workbook
     XLSX.utils.book_append_sheet(wb, ws, "Test Cases");
-    
-    // Add metadata
-    const metaWs = XLSX.utils.aoa_to_sheet([
-        ["Generated Date:", new Date().toUTCString()],
-    ]);
-    metaWs['!cols'] = [{wch: 20}, {wch: 40}];
-    XLSX.utils.book_append_sheet(wb, metaWs, "Metadata");
-    XLSX.utils.book_move_sheet(wb, "Metadata", 0);
 
+    // --- Download ---
     XLSX.writeFile(wb, filename);
 }
